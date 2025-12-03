@@ -1,0 +1,1879 @@
+using System;
+using System.Collections.Generic;
+using System.Data;
+using System.Linq;
+using System.Text;
+using System.Threading.Tasks;
+using System.Diagnostics;
+using System.IO;
+using System.Xml;
+
+namespace ConsoleApp19
+{
+    internal class Program
+    {
+        static void Main(string[] args)
+        {
+            Console.OutputEncoding = Encoding.UTF8;
+            Console.WriteLine("Введите номер задания (1-20):");
+            if (!int.TryParse(Console.ReadLine(), out int task))
+                task = 1;
+            switch (task)
+            {
+                case 1:
+                    RunTask1();
+                    break;
+                case 2:
+                    RunTask2();
+                    break;
+                case 3:
+                    RunTask3();
+                    break;
+                case 4:
+                    RunTask4();
+                    break;
+                case 5:
+                    RunTask5();
+                    break;
+                case 6:
+                    RunTask6();
+                    break;
+                case 7:
+                    RunTask7();
+                    break;
+                case 8:
+                    RunTask8();
+                    break;
+                case 9:
+                    RunTask9();
+                    break;
+                case 10:
+                    RunTask10();
+                    break;
+                case 11: 
+                    RunTask11(); 
+                    break;
+                case 12: 
+                    RunTask12();
+                    break;
+                case 13: 
+                    RunTask13();
+                    break;
+                case 14:
+                    RunTask14();
+                    break;
+                case 15:
+                    RunTask15();
+                    break;
+                case 16: 
+                    RunTask16();
+                    break;
+                case 17:
+                    RunTask17(); 
+                    break;
+                case 18: 
+                    RunTask18();
+                    break;
+                case 19:
+                    RunTask19();
+                    break;
+                case 20:
+                    RunTask20(); 
+                    break;
+                default:
+                    RunTask1();
+                    break;
+            }
+            Console.WriteLine();
+            Console.WriteLine("Готово. Нажмите любую клавишу...");
+            Console.ReadKey();
+        }
+        #region Вспомогательные методы общие
+        private static void PrintTitle(string title)
+        {
+            Console.WriteLine();
+            Console.WriteLine(new string('=', title.Length));
+            Console.WriteLine(title);
+            Console.WriteLine(new string('=', title.Length));
+        }
+        private static void PrintRow(DataRow row)
+        {
+            foreach (DataColumn col in row.Table.Columns)
+            {
+                Console.Write($"{col.ColumnName}={row[col]} ");
+            }
+            Console.WriteLine();
+        }
+        #endregion
+        #region Task1 – DataRelation один-ко-многим (Категории–Товары)
+        private static DataSet CreateCategoriesProductsDataSet()
+        {
+            var ds = new DataSet("ShopDataSet");
+            var categories = new DataTable("Categories");
+            var colCategoryId = new DataColumn("CategoryID", typeof(int))
+            {
+                AllowDBNull = false,
+                Unique = true
+            };
+            categories.Columns.Add(colCategoryId);
+            categories.Columns.Add("CategoryName", typeof(string));
+            categories.Columns.Add("Description", typeof(string));
+            categories.PrimaryKey = new[] { colCategoryId };
+            var products = new DataTable("Products");
+            var colProductId = new DataColumn("ProductID", typeof(int))
+            {
+                AllowDBNull = false,
+                Unique = true
+            };
+            products.Columns.Add(colProductId);
+            products.Columns.Add("ProductName", typeof(string));
+            products.Columns.Add("Price", typeof(decimal));
+            products.Columns.Add("Quantity", typeof(int));
+            products.Columns.Add("CategoryID", typeof(int));
+            products.PrimaryKey = new[] { colProductId };
+            ds.Tables.Add(categories);
+            ds.Tables.Add(products);
+
+            categories.Rows.Add(1, "Ноутбуки", "Портативные компьютеры");
+            categories.Rows.Add(2, "Смартфоны", "Мобильные телефоны");
+            categories.Rows.Add(3, "Аксессуары", "Компьютерные аксессуары");
+            products.Rows.Add(1, "Lenovo ThinkPad", 1200m, 5, 1);
+            products.Rows.Add(2, "Dell XPS 13", 1500m, 3, 1);
+            products.Rows.Add(3, "MacBook Air", 1800m, 2, 1);
+            products.Rows.Add(4, "iPhone 15", 1300m, 10, 2);
+            products.Rows.Add(5, "Samsung Galaxy S24", 1100m, 8, 2);
+            products.Rows.Add(6, "Xiaomi 15", 700m, 20, 2);
+            products.Rows.Add(7, "Мышь Logitech", 30m, 50, 3);
+            products.Rows.Add(8, "Клавиатура mechanical", 80m, 25, 3);
+            products.Rows.Add(9, "USB-C кабель", 10m, 100, 3);
+
+            try
+            {
+                var relation = new DataRelation(
+                    "Category_Products",
+                    categories.Columns["CategoryID"],
+                    products.Columns["CategoryID"],
+                    createConstraints: true);
+                ds.Relations.Add(relation);
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine("Ошибка при создании отношения: " + ex.Message);
+            }
+            return ds;
+        }
+        private static void PrintRelationInfo(DataRelation relation)
+        {
+            Console.WriteLine("Информация об отношении:");
+            Console.WriteLine($"Имя: {relation.RelationName}");
+            Console.WriteLine($"Родительская таблица: {relation.ParentTable.TableName}");
+            Console.WriteLine($"Дочерняя таблица: {relation.ChildTable.TableName}");
+            Console.WriteLine("Колонки связи:");
+            for (int i = 0; i < relation.ParentColumns.Length; i++)
+            {
+                Console.WriteLine($" {relation.ParentColumns[i].ColumnName} -> {relation.ChildColumns[i].ColumnName}");
+            }
+        }
+        private static void PrintCategoryTree(DataSet ds)
+        {
+            var relation = ds.Relations["Category_Products"];
+            var categories = ds.Tables["Categories"].Rows;
+            Console.WriteLine();
+            Console.WriteLine("Иерархия: Категория -> Товары");
+            foreach (DataRow cat in categories)
+            {
+                Console.WriteLine($"Категория {cat["CategoryID"]}: {cat["CategoryName"]}");
+                DataRow[] products = cat.GetChildRows(relation);
+                if (products.Length == 0)
+                {
+                    Console.WriteLine(" (нет товаров)");
+                    continue;
+                }
+                foreach (DataRow prod in products)
+                {
+                    Console.WriteLine($" Товар {prod["ProductID"]}: {prod["ProductName"]}, Цена={prod["Price"]}, Кол-во={prod["Quantity"]}");
+                }
+            }
+        }
+        private static void TestIncorrectRelations(DataSet ds)
+        {
+            Console.WriteLine();
+            Console.WriteLine("Демонстрация обработки исключений при некорректных связях:");
+            try
+            {
+                var wrongColumn = ds.Tables["Products"].Columns["ProductName"]; 
+                var catIdColumn = ds.Tables["Categories"].Columns["CategoryID"]; 
+                var badRelation = new DataRelation(
+                    "BadRelation_TypeMismatch",
+                    catIdColumn,
+                    wrongColumn,
+                    createConstraints: true);
+                ds.Relations.Add(badRelation);
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine(" Ошибка типа данных при создании отношения: " + ex.Message);
+            }
+            try
+            {
+                var products = ds.Tables["Products"];
+                var categories = ds.Tables["Categories"];
+                var nonExisting = categories.Columns["WrongColumn"];
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine(" Ошибка при обращении к несуществующей колонке: " + ex.Message);
+            }
+        }
+        private static void RunTask1()
+        {
+            PrintTitle("Задание 1: DataRelation между Категории и Товары");
+            var ds = CreateCategoriesProductsDataSet();
+            var relation = ds.Relations["Category_Products"];
+            PrintRelationInfo(relation);
+            PrintCategoryTree(ds);
+            TestIncorrectRelations(ds);
+        }
+        #endregion
+        #region Task2 – GetChildRows (Категория -> Товары)
+        private static void PrintCategoryWithProducts(DataSet ds)
+        {
+            PrintTitle("Задание 2: GetChildRows для категорий");
+            var categories = ds.Tables["Categories"];
+            var relation = ds.Relations["Category_Products"];
+            foreach (DataRow cat in categories.Rows)
+            {
+                Console.WriteLine();
+                Console.WriteLine($"Категория: {cat["CategoryName"]} (ID={cat["CategoryID"]})");
+                DataRow[] products = cat.GetChildRows(relation);
+                if (products.Length == 0)
+                {
+                    Console.WriteLine(" Нет товаров в категории.");
+                    continue;
+                }
+                Console.WriteLine(" Товары:");
+                Console.WriteLine(" ID\tНазвание\t\tЦена\tКол-во");
+                foreach (DataRow prod in products)
+                {
+                    Console.WriteLine($" {prod["ProductID"]}\t{prod["ProductName"],-16}\t{prod["Price"],-6}\t{prod["Quantity"]}");
+                }
+            }
+        }
+        private static void SearchProductsInCategory(DataSet ds, int categoryId)
+        {
+            Console.WriteLine();
+            Console.WriteLine($"Поиск товаров в категории ID={categoryId}:");
+            var categories = ds.Tables["Categories"];
+            var relation = ds.Relations["Category_Products"];
+            var cat = categories.Rows.Find(categoryId);
+            if (cat == null)
+            {
+                Console.WriteLine(" Категория не найдена.");
+                return;
+            }
+            var products = cat.GetChildRows(relation);
+            if (products.Length == 0)
+            {
+                Console.WriteLine(" У категории нет товаров.");
+                return;
+            }
+            foreach (var prod in products)
+            {
+                Console.WriteLine($" {prod["ProductName"]} (Цена={prod["Price"]}, Кол-во={prod["Quantity"]})");
+            }
+        }
+        private static void CountProductsPerCategory(DataSet ds)
+        {
+            Console.WriteLine();
+            Console.WriteLine("Количество товаров в каждой категории:");
+            var categories = ds.Tables["Categories"];
+            var relation = ds.Relations["Category_Products"];
+            foreach (DataRow cat in categories.Rows)
+            {
+                var products = cat.GetChildRows(relation);
+                Console.WriteLine($" {cat["CategoryName"]}: {products.Length} товар(ов)");
+            }
+        }
+        private static void TotalValuePerCategory(DataSet ds)
+        {
+            Console.WriteLine();
+            Console.WriteLine("Общая стоимость товаров по категориям (Price * Quantity):");
+            var categories = ds.Tables["Categories"];
+            var relation = ds.Relations["Category_Products"];
+            foreach (DataRow cat in categories.Rows)
+            {
+                var products = cat.GetChildRows(relation);
+                if (products.Length == 0)
+                {
+                    Console.WriteLine($" {cat["CategoryName"]}: нет товаров.");
+                    continue;
+                }
+                decimal total = 0m;
+                foreach (DataRow prod in products)
+                {
+                    var price = (decimal)prod["Price"];
+                    var qty = (int)prod["Quantity"];
+                    total += price * qty;
+                }
+                Console.WriteLine($" {cat["CategoryName"]}: {total}");
+            }
+        }
+        private static void FilterCategoriesByMinPrice(DataSet ds, decimal minPrice)
+        {
+            Console.WriteLine();
+            Console.WriteLine($"Категории, содержащие товары дороже {minPrice}:");
+            var categories = ds.Tables["Categories"];
+            var relation = ds.Relations["Category_Products"];
+            foreach (DataRow cat in categories.Rows)
+            {
+                var products = cat.GetChildRows(relation);
+                bool hasExpensive = products.Any(p => (decimal)p["Price"] > minPrice);
+                if (hasExpensive)
+                {
+                    Console.WriteLine($" {cat["CategoryName"]}");
+                }
+            }
+        }
+        private static void RunTask2()
+        {
+            var ds = CreateCategoriesProductsDataSet();
+            PrintCategoryWithProducts(ds);
+            SearchProductsInCategory(ds, 1);
+            CountProductsPerCategory(ds);
+            TotalValuePerCategory(ds);
+            FilterCategoriesByMinPrice(ds, 1000m);
+        }
+        #endregion
+        #region Task3 – GetParentRows (Товары -> Категории)
+        private static void PrintProductWithCategory(DataSet ds, int productId)
+        {
+            var products = ds.Tables["Products"];
+            var relation = ds.Relations["Category_Products"];
+            var product = products.Rows.Find(productId);
+            if (product == null)
+            {
+                Console.WriteLine($"Товар с ID={productId} не найден.");
+                return;
+            }
+            Console.WriteLine();
+            Console.WriteLine($"Товар ID={productId}: {product["ProductName"]}");
+            DataRow[] parents = product.GetParentRows(relation);
+            if (parents.Length == 0)
+            {
+                Console.WriteLine(" У товара нет родительской категории (orphaned).");
+                return;
+            }
+            var cat = parents[0];
+            Console.WriteLine($" Категория: {cat["CategoryName"]}, Описание: {cat["Description"]}");
+        }
+        private static void PrintProductFullInfo(DataSet ds, int productId)
+        {
+            Console.WriteLine();
+            Console.WriteLine($"Поиск товара по ID={productId}:");
+            var products = ds.Tables["Products"];
+            var relation = ds.Relations["Category_Products"];
+            var product = products.Rows.Find(productId);
+            if (product == null)
+            {
+                Console.WriteLine(" Товар не найден.");
+                return;
+            }
+            DataRow[] parents = product.GetParentRows(relation, DataRowVersion.Current); 
+            if (parents.Length == 0)
+            {
+                Console.WriteLine(" У товара нет категории.");
+                PrintRow(product);
+                return;
+            }
+            var cat = parents[0];
+            Console.WriteLine(" Информация о товаре:");
+            PrintRow(product);
+            Console.WriteLine(" Категория товара:");
+            PrintRow(cat);
+        }
+        private static void ReportProductCategoryDescription(DataSet ds)
+        {
+            Console.WriteLine();
+            Console.WriteLine("Отчёт: товар → категория → описание категории");
+            var products = ds.Tables["Products"];
+            var relation = ds.Relations["Category_Products"];
+            foreach (DataRow prod in products.Rows)
+            {
+                DataRow[] parents = prod.GetParentRows(relation);
+                string categoryName = "(нет категории)";
+                string description = "(нет описания)";
+                if (parents.Length > 0)
+                {
+                    categoryName = parents[0]["CategoryName"].ToString();
+                    description = parents[0]["Description"].ToString();
+                }
+                Console.WriteLine($"Товар: {prod["ProductName"]} | Категория: {categoryName} | Описание: {description}");
+            }
+        }
+        private static void DetectOrphanedProducts(DataSet ds)
+        {
+            Console.WriteLine();
+            Console.WriteLine("Поиск товаров без категории (orphaned records):");
+            var products = ds.Tables["Products"];
+            var relation = ds.Relations["Category_Products"];
+            foreach (DataRow prod in products.Rows)
+            {
+                DataRow[] parents = prod.GetParentRows(relation);
+                if (parents.Length == 0)
+                {
+                    Console.WriteLine($" Orphan: {prod["ProductName"]} (ID={prod["ProductID"]})");
+                }
+            }
+        }
+        private static void ShowParentRowsForModifiedAndDeleted(DataSet ds)
+        {
+            Console.WriteLine();
+            Console.WriteLine("Разница GetParentRows для Modified и Deleted строк:");
+            var products = ds.Tables["Products"];
+            var relation = ds.Relations["Category_Products"];
+            var product = products.Rows[0];
+            var originalName = product["ProductName"];
+            product["ProductName"] = originalName + " (NEW)";
+            DataRow[] parentCurrent = product.GetParentRows(relation, DataRowVersion.Current);
+            DataRow[] parentOriginal = product.GetParentRows(relation, DataRowVersion.Original);
+            Console.WriteLine(" Modified строка:");
+            Console.WriteLine($" Current ProductName: {product["ProductName", DataRowVersion.Current]}");
+            Console.WriteLine($" Original ProductName: {product["ProductName", DataRowVersion.Original]}");
+            Console.WriteLine($" Parent (Current) CategoryName: {parentCurrent[0]["CategoryName", DataRowVersion.Current]}");
+            Console.WriteLine($" Parent (Original) CategoryName: {parentOriginal[0]["CategoryName", DataRowVersion.Original]}");
+            var productToDelete = products.Rows[1];
+            productToDelete.Delete();
+            try
+            {
+                DataRow[] parentDeletedCurrent = productToDelete.GetParentRows(relation, DataRowVersion.Current);
+                Console.WriteLine(" Deleted строка, Current версия, количество родителей: " + parentDeletedCurrent.Length);
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine(" Исключение при GetParentRows для Deleted с Current версией: " + ex.Message);
+            }
+            try
+            {
+                DataRow[] parentDeletedOriginal = productToDelete.GetParentRows(relation, DataRowVersion.Original);
+                Console.WriteLine(" Deleted строка, Original версия, количество родителей: " + parentDeletedOriginal.Length);
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine(" Исключение при GetParentRows для Deleted с Original версией: " + ex.Message);
+            }
+        }
+        private static void RunTask3()
+        {
+            PrintTitle("Задание 3: GetParentRows (Товары -> Категории)");
+            var ds = CreateCategoriesProductsDataSet();
+            PrintProductWithCategory(ds, 4);
+            PrintProductFullInfo(ds, 5);
+            ReportProductCategoryDescription(ds);
+            DetectOrphanedProducts(ds);
+            ShowParentRowsForModifiedAndDeleted(ds);
+        }
+        #endregion
+        #region Task4 – Самоссылающееся отношение (Сотрудники)
+        private static DataSet CreateEmployeesHierarchyDataSet()
+        {
+            var ds = new DataSet("EmployeesDS");
+            var employees = new DataTable("Employees");
+            var colEmpId = new DataColumn("EmployeeID", typeof(int))
+            {
+                AllowDBNull = false,
+                Unique = true
+            };
+            employees.Columns.Add(colEmpId);
+            employees.Columns.Add("EmployeeName", typeof(string));
+            employees.Columns.Add("Department", typeof(string));
+            employees.Columns.Add("Salary", typeof(decimal));
+            employees.Columns.Add("ManagerID", typeof(int));
+            employees.PrimaryKey = new[] { colEmpId };
+            ds.Tables.Add(employees);
+
+            employees.Rows.Add(1, "CEO", "Управление", 10000m, DBNull.Value); 
+            employees.Rows.Add(2, "Директор IT", "IT", 7000m, 1);
+            employees.Rows.Add(3, "Директор Sales", "Sales", 7000m, 1);
+            employees.Rows.Add(4, "IT Manager 1", "IT", 5000m, 2);
+            employees.Rows.Add(5, "IT Manager 2", "IT", 4800m, 2);
+            employees.Rows.Add(6, "Sales Manager", "Sales", 4800m, 3);
+            employees.Rows.Add(7, "Dev 1", "IT", 3000m, 4);
+            employees.Rows.Add(8, "Dev 2", "IT", 3000m, 4);
+            employees.Rows.Add(9, "DevOps", "IT", 3200m, 5);
+            employees.Rows.Add(10, "Sales Rep 1", "Sales", 2800m, 6);
+            employees.Rows.Add(11, "Sales Rep 2", "Sales", 2800m, 6);
+
+            var relation = new DataRelation(
+                "Employee_Manager",
+                employees.Columns["EmployeeID"],
+                employees.Columns["ManagerID"],
+                createConstraints: true);
+            ds.Relations.Add(relation);
+            return ds;
+        }
+        private static void PrintEmployeeHierarchy(DataSet ds)
+        {
+            var employees = ds.Tables["Employees"];
+            var relation = ds.Relations["Employee_Manager"];
+            Console.WriteLine("Иерархия сотрудников:");
+
+            foreach (DataRow emp in employees.Rows)
+            {
+                if (emp.IsNull("ManagerID"))
+                {
+                    PrintEmployeeNode(emp, relation, 0, new HashSet<int>());
+                }
+            }
+        }
+        private static void PrintEmployeeNode(DataRow employee, DataRelation relation, int level, HashSet<int> visited)
+        {
+            int id = (int)employee["EmployeeID"];
+            if (visited.Contains(id))
+            {
+                Console.WriteLine(new string(' ', level * 2) + $"[ЦИКЛ] {employee["EmployeeName"]} (ID={id})");
+                return;
+            }
+            visited.Add(id);
+            Console.WriteLine(new string(' ', level * 2) + $"{employee["EmployeeName"]} (ID={id}, Dept={employee["Department"]})");
+            DataRow[] children = employee.GetChildRows(relation);
+            foreach (DataRow child in children)
+            {
+                PrintEmployeeNode(child, relation, level + 1, visited);
+            }
+            visited.Remove(id);
+        }
+        private static void PrintManagerForEachEmployee(DataSet ds)
+        {
+            Console.WriteLine();
+            Console.WriteLine("Руководитель для каждого сотрудника:");
+            var employees = ds.Tables["Employees"];
+            var relation = ds.Relations["Employee_Manager"];
+            foreach (DataRow emp in employees.Rows)
+            {
+                DataRow[] managers = emp.GetParentRows(relation);
+                string managerName = managers.Length == 0 ? "(нет руководителя)" : managers[0]["EmployeeName"].ToString();
+                Console.WriteLine($" {emp["EmployeeName"]} -> {managerName}");
+            }
+        }
+        private static void PrintSubordinatesForManagers(DataSet ds)
+        {
+            Console.WriteLine();
+            Console.WriteLine("Подчинённые каждого менеджера:");
+            var employees = ds.Tables["Employees"];
+            var relation = ds.Relations["Employee_Manager"];
+            foreach (DataRow emp in employees.Rows)
+            {
+                var subs = emp.GetChildRows(relation);
+                if (subs.Length == 0)
+                    continue;
+                Console.WriteLine($"Менеджер: {emp["EmployeeName"]}");
+                foreach (DataRow sub in subs)
+                {
+                    Console.WriteLine($" Подчинённый: {sub["EmployeeName"]}");
+                }
+            }
+        }
+        private static void CalculateHierarchyDepth(DataSet ds)
+        {
+            Console.WriteLine();
+            Console.WriteLine("Уровень иерархии для каждого сотрудника (0 – глава):");
+            var employees = ds.Tables["Employees"];
+            var relation = ds.Relations["Employee_Manager"];
+            foreach (DataRow emp in employees.Rows)
+            {
+                int depth = 0;
+                DataRow current = emp;
+                var visited = new HashSet<int>();
+                while (true)
+                {
+                    int id = (int)current["EmployeeID"];
+                    if (visited.Contains(id))
+                    {
+                        depth = -1;
+                        break;
+                    }
+                    visited.Add(id);
+                    DataRow[] parents = current.GetParentRows(relation);
+                    if (parents.Length == 0)
+                        break;
+                    depth++;
+                    current = parents[0];
+                }
+                if (depth == -1)
+                    Console.WriteLine($" {emp["EmployeeName"]}: цикл в иерархии");
+                else
+                    Console.WriteLine($" {emp["EmployeeName"]}: уровень {depth}");
+            }
+        }
+        private static void ValidateNoSelfCycles(DataSet ds)
+        {
+            Console.WriteLine();
+            Console.WriteLine("Проверка на самоссылки (ManagerID == EmployeeID):");
+            var employees = ds.Tables["Employees"];
+            foreach (DataRow emp in employees.Rows)
+            {
+                if (!emp.IsNull("ManagerID") && (int)emp["ManagerID"] == (int)emp["EmployeeID"])
+                {
+                    Console.WriteLine($" Ошибка целостности: сотрудник {emp["EmployeeName"]} ссылается сам на себя как менеджера.");
+                }
+            }
+        }
+        private static void RunTask4()
+        {
+            PrintTitle("Задание 4: Самоссылающееся отношение (Сотрудники)");
+            var ds = CreateEmployeesHierarchyDataSet();
+            PrintEmployeeHierarchy(ds);
+            PrintManagerForEachEmployee(ds);
+            PrintSubordinatesForManagers(ds);
+            CalculateHierarchyDepth(ds);
+            ValidateNoSelfCycles(ds);
+        }
+        #endregion
+        #region Task5 – Работа с самоссылающимся отношением (фильтрация/поиск)
+        private static void FindDirectSubordinates(DataSet ds, int managerId)
+        {
+            Console.WriteLine();
+            Console.WriteLine($"Прямые подчинённые менеджера ID={managerId}:");
+            var employees = ds.Tables["Employees"];
+            var relation = ds.Relations["Employee_Manager"];
+            var manager = employees.Rows.Find(managerId);
+            if (manager == null)
+            {
+                Console.WriteLine(" Менеджер не найден.");
+                return;
+            }
+            var subs = manager.GetChildRows(relation);
+            if (subs.Length == 0)
+            {
+                Console.WriteLine(" Нет подчинённых.");
+                return;
+            }
+            foreach (var sub in subs)
+            {
+                Console.WriteLine($" {sub["EmployeeName"]}");
+            }
+        }
+        private static void GetManagementChain(DataSet ds, int employeeId)
+        {
+            Console.WriteLine();
+            Console.WriteLine($"Цепочка руководства для сотрудника ID={employeeId}:");
+            var employees = ds.Tables["Employees"];
+            var relation = ds.Relations["Employee_Manager"];
+            var emp = employees.Rows.Find(employeeId);
+            if (emp == null)
+            {
+                Console.WriteLine(" Сотрудник не найден.");
+                return;
+            }
+            Console.WriteLine($" Сотрудник: {emp["EmployeeName"]}");
+            var chain = new List<DataRow>();
+            DataRow current = emp;
+            var visited = new HashSet<int>();
+            while (true)
+            {
+                int id = (int)current["EmployeeID"];
+                if (visited.Contains(id))
+                {
+                    Console.WriteLine(" Обнаружен цикл в цепочке руководства.");
+                    break;
+                }
+                visited.Add(id);
+                var parents = current.GetParentRows(relation);
+                if (parents.Length == 0)
+                    break;
+                chain.Add(parents[0]);
+                current = parents[0];
+            }
+            if (chain.Count == 0)
+            {
+                Console.WriteLine(" У сотрудника нет руководителя (это глава компании).");
+            }
+            else
+            {
+                Console.WriteLine(" Руководители (от ближайшего к самому верхнему):");
+                foreach (var m in chain)
+                {
+                    Console.WriteLine($" {m["EmployeeName"]}");
+                }
+            }
+        }
+        private static void FindEmployeesAtLevel(DataSet ds, int level)
+        {
+            Console.WriteLine();
+            Console.WriteLine($"Сотрудники уровня {level}:");
+            var employees = ds.Tables["Employees"];
+            var relation = ds.Relations["Employee_Manager"];
+            foreach (DataRow emp in employees.Rows)
+            {
+                int depth = 0;
+                DataRow current = emp;
+                var visited = new HashSet<int>();
+                while (true)
+                {
+                    int id = (int)current["EmployeeID"];
+                    if (visited.Contains(id))
+                    {
+                        depth = -1;
+                        break;
+                    }
+                    visited.Add(id);
+                    var parents = current.GetParentRows(relation);
+                    if (parents.Length == 0)
+                        break;
+                    depth++;
+                    current = parents[0];
+                }
+                if (depth == level)
+                {
+                    Console.WriteLine($" {emp["EmployeeName"]}");
+                }
+            }
+        }
+        private static void PrintHierarchyStatistics(DataSet ds)
+        {
+            Console.WriteLine();
+            Console.WriteLine("Статистика по иерархии:");
+            var employees = ds.Tables["Employees"];
+            var relation = ds.Relations["Employee_Manager"];
+            var levelCounts = new Dictionary<int, int>();
+            int maxLevel = 0;
+            foreach (DataRow emp in employees.Rows)
+            {
+                int depth = 0;
+                DataRow current = emp;
+                var visited = new HashSet<int>();
+                while (true)
+                {
+                    int id = (int)current["EmployeeID"];
+                    if (visited.Contains(id))
+                    {
+                        depth = -1;
+                        break;
+                    }
+                    visited.Add(id);
+                    var parents = current.GetParentRows(relation);
+                    if (parents.Length == 0)
+                        break;
+                    depth++;
+                    current = parents[0];
+                }
+                if (depth == -1)
+                    continue;
+                if (!levelCounts.ContainsKey(depth))
+                    levelCounts[depth] = 0;
+                levelCounts[depth]++;
+                if (depth > maxLevel)
+                    maxLevel = depth;
+            }
+            Console.WriteLine($" Количество уровней: {maxLevel + 1}");
+            Console.WriteLine(" Распределение по уровням:");
+            foreach (var kvp in levelCounts.OrderBy(k => k.Key))
+            {
+                Console.WriteLine($" Уровень {kvp.Key}: {kvp.Value} сотрудник(ов)");
+            }
+            Console.WriteLine(" Среднее количество подчинённых на менеджера:");
+            int totalSubs = 0;
+            int managerCount = 0;
+            foreach (DataRow emp in employees.Rows)
+            {
+                var subs = emp.GetChildRows(relation);
+                if (subs.Length > 0)
+                {
+                    managerCount++;
+                    totalSubs += subs.Length;
+                }
+            }
+            if (managerCount > 0)
+            {
+                Console.WriteLine($" {totalSubs / (double)managerCount:0.00} подчинённых на менеджера");
+            }
+            else
+            {
+                Console.WriteLine(" Нет менеджеров.");
+            }
+        }
+        private static void FindColleagues(DataSet ds, int employeeId)
+        {
+            Console.WriteLine();
+            Console.WriteLine($"Поиск коллег для сотрудника ID={employeeId}:");
+            var employees = ds.Tables["Employees"];
+            var relation = ds.Relations["Employee_Manager"];
+            var emp = employees.Rows.Find(employeeId);
+            if (emp == null)
+            {
+                Console.WriteLine(" Сотрудник не найден.");
+                return;
+            }
+            var parents = emp.GetParentRows(relation);
+            if (parents.Length == 0)
+            {
+                Console.WriteLine(" У сотрудника нет руководителя, следовательно, нет коллег на этом уровне.");
+                return;
+            }
+            var manager = parents[0];
+            var colleagues = manager
+                .GetChildRows(relation)
+                .Where(r => (int)r["EmployeeID"] != employeeId)
+                .ToArray();
+            if (colleagues.Length == 0)
+            {
+                Console.WriteLine(" Коллег не найдено.");
+                return;
+            }
+            Console.WriteLine(" Коллеги:");
+            foreach (var c in colleagues)
+            {
+                Console.WriteLine($" {c["EmployeeName"]}");
+            }
+        }
+        private static void PrintAllSuperiors(DataSet ds, int employeeId)
+        {
+            Console.WriteLine();
+            Console.WriteLine($"Все вышестоящие руководители для сотрудника ID={employeeId}:");
+            var employees = ds.Tables["Employees"];
+            var relation = ds.Relations["Employee_Manager"];
+            var emp = employees.Rows.Find(employeeId);
+            if (emp == null)
+            {
+                Console.WriteLine(" Сотрудник не найден.");
+                return;
+            }
+            var superiors = new List<DataRow>();
+            DataRow current = emp;
+            var visited = new HashSet<int>();
+            while (true)
+            {
+                int id = (int)current["EmployeeID"];
+                if (visited.Contains(id))
+                {
+                    Console.WriteLine(" Обнаружен цикл в иерархии.");
+                    break;
+                }
+                visited.Add(id);
+                var parents = current.GetParentRows(relation);
+                if (parents.Length == 0)
+                    break;
+                superiors.Add(parents[0]);
+                current = parents[0];
+            }
+            if (superiors.Count == 0)
+            {
+                Console.WriteLine(" Нет вышестоящих руководителей (сотрудник – глава компании).");
+                return;
+            }
+            foreach (var s in superiors)
+            {
+                Console.WriteLine($" {s["EmployeeName"]}");
+            }
+        }
+        private static void RunTask5()
+        {
+            PrintTitle("Задание 5: Навигация по самоссылающемуся отношению");
+            var ds = CreateEmployeesHierarchyDataSet();
+            FindDirectSubordinates(ds, 2);
+            GetManagementChain(ds, 9);
+            FindEmployeesAtLevel(ds, 2);
+            PrintHierarchyStatistics(ds);
+            FindColleagues(ds, 7);
+            PrintAllSuperiors(ds, 11);
+        }
+        #endregion
+        #region Task6 – Многие-ко-многим (Студенты–Курсы–Регистрация)
+        private static DataSet CreateStudentCoursesDataSet()
+        {
+            var ds = new DataSet("UniversityDS");
+            var students = new DataTable("Students");
+            var colStudentId = new DataColumn("StudentID", typeof(int))
+            {
+                AllowDBNull = false,
+                Unique = true
+            };
+            students.Columns.Add(colStudentId);
+            students.Columns.Add("StudentName", typeof(string));
+            students.Columns.Add("Email", typeof(string));
+            students.PrimaryKey = new[] { colStudentId };
+            var courses = new DataTable("Courses");
+            var colCourseId = new DataColumn("CourseID", typeof(int))
+            {
+                AllowDBNull = false,
+                Unique = true
+            };
+            courses.Columns.Add(colCourseId);
+            courses.Columns.Add("CourseName", typeof(string));
+            courses.Columns.Add("Instructor", typeof(string));
+            courses.PrimaryKey = new[] { colCourseId };
+            var registration = new DataTable("Registration");
+            var colRegId = new DataColumn("RegistrationID", typeof(int))
+            {
+                AllowDBNull = false,
+                Unique = true
+            };
+            registration.Columns.Add(colRegId);
+            registration.Columns.Add("StudentID", typeof(int));
+            registration.Columns.Add("CourseID", typeof(int));
+            registration.Columns.Add("EnrollmentDate", typeof(DateTime));
+            registration.Columns.Add("Grade", typeof(double)); 
+            registration.PrimaryKey = new[] { colRegId };
+            ds.Tables.Add(students);
+            ds.Tables.Add(courses);
+            ds.Tables.Add(registration);
+
+            students.Rows.Add(1, "Alice", "alice@example.com");
+            students.Rows.Add(2, "Bob", "bob@example.com");
+            students.Rows.Add(3, "Charlie", "charlie@example.com");
+            courses.Rows.Add(1, "C# Basics", "Dr. Smith");
+            courses.Rows.Add(2, "Databases", "Dr. Brown");
+            courses.Rows.Add(3, "Algorithms", "Dr. Johnson");
+            registration.Rows.Add(1, 1, 1, DateTime.Today.AddDays(-30), 5.0);
+            registration.Rows.Add(2, 1, 2, DateTime.Today.AddDays(-25), 4.5);
+            registration.Rows.Add(3, 2, 1, DateTime.Today.AddDays(-20), 4.0);
+            registration.Rows.Add(4, 2, 3, DateTime.Today.AddDays(-15), DBNull.Value);
+            registration.Rows.Add(5, 3, 2, DateTime.Today.AddDays(-10), 3.5);
+            registration.Rows.Add(6, 3, 3, DateTime.Today.AddDays(-5), 4.8);
+
+            var relStudentReg = new DataRelation(
+                "Student_Registrations",
+                students.Columns["StudentID"],
+                registration.Columns["StudentID"],
+                createConstraints: true);
+            var relCourseReg = new DataRelation(
+                "Course_Registrations",
+                courses.Columns["CourseID"],
+                registration.Columns["CourseID"],
+                createConstraints: true);
+            ds.Relations.Add(relStudentReg);
+            ds.Relations.Add(relCourseReg);
+            return ds;
+        }
+        private static void GetCoursesOfStudent(DataSet ds, int studentId)
+        {
+            Console.WriteLine();
+            Console.WriteLine($"Курсы студента ID={studentId}:");
+            var students = ds.Tables["Students"];
+            var registration = ds.Tables["Registration"];
+            var courses = ds.Tables["Courses"];
+            var relStudentReg = ds.Relations["Student_Registrations"];
+            var relCourseReg = ds.Relations["Course_Registrations"];
+            var student = students.Rows.Find(studentId);
+            if (student == null)
+            {
+                Console.WriteLine(" Студент не найден.");
+                return;
+            }
+            var regs = student.GetChildRows(relStudentReg);
+            if (regs.Length == 0)
+            {
+                Console.WriteLine(" Студент не записан ни на один курс.");
+                return;
+            }
+            foreach (var reg in regs)
+            {
+                var courseParents = reg.GetParentRows(relCourseReg);
+                if (courseParents.Length > 0)
+                {
+                    var course = courseParents[0];
+                    Console.WriteLine($" {course["CourseName"]}");
+                }
+            }
+        }
+        private static void GetStudentsOfCourse(DataSet ds, int courseId)
+        {
+            Console.WriteLine();
+            Console.WriteLine($"Студенты курса ID={courseId}:");
+            var courses = ds.Tables["Courses"];
+            var students = ds.Tables["Students"];
+            var relCourseReg = ds.Relations["Course_Registrations"];
+            var relStudentReg = ds.Relations["Student_Registrations"];
+            var course = courses.Rows.Find(courseId);
+            if (course == null)
+            {
+                Console.WriteLine(" Курс не найден.");
+                return;
+            }
+            var regs = course.GetChildRows(relCourseReg);
+            if (regs.Length == 0)
+            {
+                Console.WriteLine(" На курс никто не записан.");
+                return;
+            }
+            foreach (var reg in regs)
+            {
+                var studentParents = reg.GetParentRows(relStudentReg);
+                if (studentParents.Length > 0)
+                {
+                    var student = studentParents[0];
+                    Console.WriteLine($" {student["StudentName"]}");
+                }
+            }
+        }
+        private static void PrintStudentCourseStatistics(DataSet ds)
+        {
+            Console.WriteLine();
+            Console.WriteLine("Статистика: количество студентов на курсе и курсов у студента (матрица):");
+            var students = ds.Tables["Students"];
+            var courses = ds.Tables["Courses"];
+            var relStudentReg = ds.Relations["Student_Registrations"];
+            var relCourseReg = ds.Relations["Course_Registrations"];
+
+            Console.WriteLine();
+            Console.WriteLine("Студентов на каждом курсе:");
+            foreach (DataRow course in courses.Rows)
+            {
+                var regs = course.GetChildRows(relCourseReg);
+                Console.WriteLine($" {course["CourseName"]}: {regs.Length} студент(ов)");
+            }
+            Console.WriteLine();
+            Console.WriteLine("Курсов у каждого студента:");
+            foreach (DataRow student in students.Rows)
+            {
+                var regs = student.GetChildRows(relStudentReg);
+                Console.WriteLine($" {student["StudentName"]}: {regs.Length} курс(ов)");
+            }
+        }
+        private static void RunTask6()
+        {
+            PrintTitle("Задание 6: Отношение многие-ко-многим через Registration");
+            var ds = CreateStudentCoursesDataSet();
+            GetCoursesOfStudent(ds, 1);
+            GetStudentsOfCourse(ds, 1);
+            PrintStudentCourseStatistics(ds);
+        }
+        #endregion
+        #region Task7 – Навигация многие-ко-многим в обе стороны
+        private static void PrintStudentCoursesWithGrades(DataSet ds, int studentId)
+        {
+            Console.WriteLine();
+            Console.WriteLine($"Курсы и оценки студента ID={studentId}:");
+            var students = ds.Tables["Students"];
+            var relStudentReg = ds.Relations["Student_Registrations"];
+            var relCourseReg = ds.Relations["Course_Registrations"];
+            var student = students.Rows.Find(studentId);
+            if (student == null)
+            {
+                Console.WriteLine(" Студент не найден.");
+                return;
+            }
+            var regs = student.GetChildRows(relStudentReg);
+            if (regs.Length == 0)
+            {
+                Console.WriteLine(" Курсы отсутствуют.");
+                return;
+            }
+            foreach (var reg in regs)
+            {
+                var coursesParents = reg.GetParentRows(relCourseReg);
+                if (coursesParents.Length == 0) continue;
+                var course = coursesParents[0];
+                string gradeText = reg.IsNull("Grade") ? "нет оценки" : reg["Grade"].ToString();
+                Console.WriteLine($" {course["CourseName"]}: {gradeText}");
+            }
+        }
+        private static void PrintCourseStudentsWithGrades(DataSet ds, int courseId)
+        {
+            Console.WriteLine();
+            Console.WriteLine($"Студенты и оценки по курсу ID={courseId}:");
+            var courses = ds.Tables["Courses"];
+            var relCourseReg = ds.Relations["Course_Registrations"];
+            var relStudentReg = ds.Relations["Student_Registrations"];
+            var course = courses.Rows.Find(courseId);
+            if (course == null)
+            {
+                Console.WriteLine(" Курс не найден.");
+                return;
+            }
+            var regs = course.GetChildRows(relCourseReg);
+            if (regs.Length == 0)
+            {
+                Console.WriteLine(" Нет записей студентов.");
+                return;
+            }
+            foreach (var reg in regs)
+            {
+                var studentParents = reg.GetParentRows(relStudentReg);
+                if (studentParents.Length == 0) continue;
+                var student = studentParents[0];
+                string gradeText = reg.IsNull("Grade") ? "нет оценки" : reg["Grade"].ToString();
+                Console.WriteLine($" {student["StudentName"]}: {gradeText}");
+            }
+        }
+        private static void FindStudentsWithSameCourses(DataSet ds)
+        {
+            Console.WriteLine();
+            Console.WriteLine("Студенты, которые учатся на одних и тех же курсах:");
+            var students = ds.Tables["Students"];
+            var relStudentReg = ds.Relations["Student_Registrations"];
+
+            var map = new Dictionary<int, HashSet<int>>();
+            foreach (DataRow student in students.Rows)
+            {
+                int sid = (int)student["StudentID"];
+                var regs = student.GetChildRows(relStudentReg);
+                map[sid] = new HashSet<int>(regs.Select(r => (int)r["CourseID"]));
+            }
+            foreach (var s1 in map.Keys)
+            {
+                foreach (var s2 in map.Keys)
+                {
+                    if (s2 <= s1) continue;
+                    var intersection = new HashSet<int>(map[s1]);
+                    intersection.IntersectWith(map[s2]);
+                    if (intersection.Count > 0)
+                    {
+                        var st1 = students.Rows.Find(s1);
+                        var st2 = students.Rows.Find(s2);
+                        Console.WriteLine($" {st1["StudentName"]} и {st2["StudentName"]} имеют общие курсы.");
+                    }
+                }
+            }
+        }
+        private static void PrintFullRegistrationInfo(DataSet ds)
+        {
+            Console.WriteLine();
+            Console.WriteLine("Полная информация о регистрациях (студент → регистрация → курс):");
+            var registration = ds.Tables["Registration"];
+            var relStudentReg = ds.Relations["Student_Registrations"];
+            var relCourseReg = ds.Relations["Course_Registrations"];
+            foreach (DataRow reg in registration.Rows)
+            {
+                var studentParents = reg.GetParentRows(relStudentReg);
+                var courseParents = reg.GetParentRows(relCourseReg);
+                string studentName = studentParents.Length == 0 ? "Unknown" : studentParents[0]["StudentName"].ToString();
+                string courseName = courseParents.Length == 0 ? "Unknown" : courseParents[0]["CourseName"].ToString();
+                string gradeText = reg.IsNull("Grade") ? "нет оценки" : reg["Grade"].ToString();
+                Console.WriteLine($" {studentName} -> RegID={reg["RegistrationID"]} -> {courseName}, Grade={gradeText}");
+            }
+        }
+        private static void AverageGradePerStudent(DataSet ds)
+        {
+            Console.WriteLine();
+            Console.WriteLine("Средняя оценка по каждому студенту:");
+            var students = ds.Tables["Students"];
+            var relStudentReg = ds.Relations["Student_Registrations"];
+            foreach (DataRow student in students.Rows)
+            {
+                var regs = student.GetChildRows(relStudentReg);
+                var grades = regs
+                    .Where(r => !r.IsNull("Grade"))
+                    .Select(r => Convert.ToDouble(r["Grade"]))
+                    .ToList();
+                if (grades.Count == 0)
+                {
+                    Console.WriteLine($" {student["StudentName"]}: нет оценок.");
+                    continue;
+                }
+                double avg = grades.Average();
+                Console.WriteLine($" {student["StudentName"]}: {avg:0.00}");
+            }
+        }
+        private static void AverageGradePerCourse(DataSet ds)
+        {
+            Console.WriteLine();
+            Console.WriteLine("Средняя оценка студентов на каждом курсе:");
+            var courses = ds.Tables["Courses"];
+            var relCourseReg = ds.Relations["Course_Registrations"];
+            foreach (DataRow course in courses.Rows)
+            {
+                var regs = course.GetChildRows(relCourseReg);
+                var grades = regs
+                    .Where(r => !r.IsNull("Grade"))
+                    .Select(r => Convert.ToDouble(r["Grade"]))
+                    .ToList();
+                if (grades.Count == 0)
+                {
+                    Console.WriteLine($" {course["CourseName"]}: нет оценок.");
+                    continue;
+                }
+                double avg = grades.Average();
+                Console.WriteLine($" {course["CourseName"]}: {avg:0.00}");
+            }
+        }
+        private static void FindBestStudents(DataSet ds, double threshold)
+        {
+            Console.WriteLine();
+            Console.WriteLine($"Лучшие студенты (средняя оценка > {threshold}):");
+            var students = ds.Tables["Students"];
+            var relStudentReg = ds.Relations["Student_Registrations"];
+            var relCourseReg = ds.Relations["Course_Registrations"];
+            foreach (DataRow student in students.Rows)
+            {
+                var regs = student.GetChildRows(relStudentReg);
+                var grades = regs
+                    .Where(r => !r.IsNull("Grade"))
+                    .Select(r => Convert.ToDouble(r["Grade"]))
+                    .ToList();
+                if (grades.Count == 0)
+                    continue;
+                double avg = grades.Average();
+                if (avg > threshold)
+                {
+                    Console.WriteLine($"Студент {student["StudentName"]}, средняя оценка {avg:0.00}, курсы:");
+                    foreach (var reg in regs)
+                    {
+                        var courseParents = reg.GetParentRows(relCourseReg);
+                        if (courseParents.Length == 0) continue;
+                        var course = courseParents[0];
+                        Console.WriteLine($" {course["CourseName"]}");
+                    }
+                }
+            }
+        }
+        private static void RunTask7()
+        {
+            PrintTitle("Задание 7: Навигация по отношению многие-ко-многим");
+            var ds = CreateStudentCoursesDataSet();
+            PrintStudentCoursesWithGrades(ds, 1);
+            PrintCourseStudentsWithGrades(ds, 1);
+            FindStudentsWithSameCourses(ds);
+            PrintFullRegistrationInfo(ds);
+            AverageGradePerStudent(ds);
+            AverageGradePerCourse(ds);
+            FindBestStudents(ds, 4.5);
+        }
+        #endregion
+        #region Task8 – DataRelation и вычисляемые поля
+        private static void AddCalculatedColumnsToCategories(DataSet ds)
+        {
+            PrintTitle("Задание 8: Вычисляемые поля на основе отношений");
+            var categories = ds.Tables["Categories"];
+            var products = ds.Tables["Products"];
+            var relation = ds.Relations["Category_Products"];
+
+            if (!categories.Columns.Contains("TotalProductCount"))
+            {
+                var colCount = new DataColumn("TotalProductCount", typeof(int));
+
+                colCount.Expression = "Count(Child(Category_Products).ProductID)";
+                categories.Columns.Add(colCount);
+            }
+            if (!categories.Columns.Contains("TotalCategoryValue"))
+            {
+                var colTotal = new DataColumn("TotalCategoryValue", typeof(decimal));
+                if (!products.Columns.Contains("LineTotal"))
+                {
+                    var colLineTotal = new DataColumn("LineTotal", typeof(decimal));
+                    colLineTotal.Expression = "Price * Quantity";
+                    products.Columns.Add(colLineTotal);
+                }
+                colTotal.Expression = "Sum(Child(Category_Products).LineTotal)";
+                categories.Columns.Add(colTotal);
+            }
+            Console.WriteLine("Категории с вычисляемыми полями:");
+            foreach (DataRow cat in categories.Rows)
+            {
+                Console.WriteLine($" {cat["CategoryName"]}: Count={cat["TotalProductCount"]}, Total={cat["TotalCategoryValue"]}");
+            }
+            Console.WriteLine();
+            Console.WriteLine("Добавляем новый товар и проверяем пересчёт:");
+            products.Rows.Add(100, "Новый аксессуар", 50m, 10, 3);
+            foreach (DataRow cat in categories.Rows)
+            {
+                Console.WriteLine($" {cat["CategoryName"]}: Count={cat["TotalProductCount"]}, Total={cat["TotalCategoryValue"]}");
+            }
+            Console.WriteLine();
+            Console.WriteLine("Удаляем товар и проверяем пересчёт:");
+            var rowToDelete = products.Rows.Find(1);
+            if (rowToDelete != null)
+                rowToDelete.Delete();
+            foreach (DataRow cat in categories.Rows)
+            {
+                Console.WriteLine($" {cat["CategoryName"]}: Count={cat["TotalProductCount"]}, Total={cat["TotalCategoryValue"]}");
+            }
+        }
+        private static void RunTask8()
+        {
+            var ds = CreateCategoriesProductsDataSet();
+            AddCalculatedColumnsToCategories(ds);
+        }
+        #endregion
+        #region Task9 – DeleteRule (ForeignKeyConstraint)
+        private static DataSet CreateDepartmentsEmployeesDataSet()
+        {
+            var ds = new DataSet("CompanyDS");
+            var departments = new DataTable("Departments");
+            var colDeptId = new DataColumn("DepartmentID", typeof(int))
+            {
+                AllowDBNull = false,
+                Unique = true
+            };
+            departments.Columns.Add(colDeptId);
+            departments.Columns.Add("DepartmentName", typeof(string));
+            departments.PrimaryKey = new[] { colDeptId };
+            var employees = new DataTable("Employees");
+            var colEmpId = new DataColumn("EmployeeID", typeof(int))
+            {
+                AllowDBNull = false,
+                Unique = true
+            };
+            employees.Columns.Add(colEmpId);
+            employees.Columns.Add("EmployeeName", typeof(string));
+            employees.Columns.Add("DepartmentID", typeof(int));
+            employees.Columns.Add("Salary", typeof(decimal));
+            employees.PrimaryKey = new[] { colEmpId };
+            ds.Tables.Add(departments);
+            ds.Tables.Add(employees);
+            departments.Rows.Add(1, "IT");
+            departments.Rows.Add(2, "HR");
+            departments.Rows.Add(3, "Sales");
+            employees.Rows.Add(1, "John", 1, 3000m);
+            employees.Rows.Add(2, "Mary", 1, 3200m);
+            employees.Rows.Add(3, "Tom", 2, 2800m);
+            employees.Rows.Add(4, "Kate", 3, 2900m);
+            return ds;
+        }
+        private static void PrintDeptEmpState(DataSet ds, string caption)
+        {
+            Console.WriteLine();
+            Console.WriteLine(caption);
+            Console.WriteLine("Departments:");
+            foreach (DataRow d in ds.Tables["Departments"].Rows)
+            {
+                if (d.RowState == DataRowState.Deleted) continue;
+                Console.WriteLine($" ID={d["DepartmentID"]}, Name={d["DepartmentName"]}");
+            }
+            Console.WriteLine("Employees:");
+            foreach (DataRow e in ds.Tables["Employees"].Rows)
+            {
+                if (e.RowState == DataRowState.Deleted) continue;
+                Console.WriteLine($" ID={e["EmployeeID"]}, Name={e["EmployeeName"]}, DeptID={e["DepartmentID"]}");
+            }
+        }
+        private static void DemoDeleteRule(DataSet ds, Rule deleteRule, string variantName)
+        {
+            Console.WriteLine();
+            Console.WriteLine($"Вариант DeleteRule: {variantName}");
+
+            var clone = ds.Copy();
+            var departments = clone.Tables["Departments"];
+            var employees = clone.Tables["Employees"];
+
+            var fk = new ForeignKeyConstraint(
+                "FK_Departments_Employees",
+                departments.Columns["DepartmentID"],
+                employees.Columns["DepartmentID"])
+            {
+                DeleteRule = deleteRule,
+                UpdateRule = Rule.None
+            };
+            employees.Constraints.Add(fk);
+            clone.EnforceConstraints = true;
+            PrintDeptEmpState(clone, "Состояние до удаления отдела 1:");
+            try
+            {
+                var dept = departments.Rows.Find(1);
+                dept.Delete();
+                Console.WriteLine("Удаление отдела 1 выполнено.");
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine("Ошибка при удалении отдела: " + ex.Message);
+            }
+            PrintDeptEmpState(clone, "Состояние после удаления отдела 1:");
+        }
+        private static void RunTask9()
+        {
+            PrintTitle("Задание 9: DeleteRule для ForeignKeyConstraint");
+            var ds = CreateDepartmentsEmployeesDataSet();
+            DemoDeleteRule(ds, Rule.Cascade, "Cascade");
+            DemoDeleteRule(ds, Rule.SetNull, "SetNull");
+            DemoDeleteRule(ds, Rule.None, "None");
+        }
+        #endregion
+        #region Task10 – UpdateRule (ForeignKeyConstraint)
+        private static void DemoUpdateRule(DataSet ds, Rule updateRule, string variantName)
+        {
+            Console.WriteLine();
+            Console.WriteLine($"Вариант UpdateRule: {variantName}");
+            var clone = ds.Copy();
+            var departments = clone.Tables["Departments"];
+            var employees = clone.Tables["Employees"];
+            var fk = new ForeignKeyConstraint(
+                "FK_Departments_Employees",
+                departments.Columns["DepartmentID"],
+                employees.Columns["DepartmentID"])
+            {
+                DeleteRule = Rule.None,
+                UpdateRule = updateRule
+            };
+            employees.Constraints.Add(fk);
+            clone.EnforceConstraints = true;
+            PrintDeptEmpState(clone, "Состояние до изменения DepartmentID 1->101:");
+            try
+            {
+                var dept = departments.Rows.Find(1);
+                dept["DepartmentID"] = 101;
+                Console.WriteLine("Изменение DepartmentID выполнено.");
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine("Ошибка при изменении DepartmentID: " + ex.Message);
+            }
+            PrintDeptEmpState(clone, "Состояние после изменения DepartmentID 1->101:");
+        }
+        private static void RunTask10()
+        {
+            PrintTitle("Задание 10: UpdateRule для ForeignKeyConstraint");
+            var ds = CreateDepartmentsEmployeesDataSet();
+            DemoUpdateRule(ds, Rule.Cascade, "Cascade");
+            DemoUpdateRule(ds, Rule.SetNull, "SetNull");
+            DemoUpdateRule(ds, Rule.None, "None");
+        }
+        #endregion
+        #region Task11 – Комбинирование DeleteRule и UpdateRule (Заказчики→Заказы→Детали)
+        private static DataSet CreateOrdersDataSet()
+        {
+            var ds = new DataSet("OrdersDS");
+     
+            var customers = new DataTable("Customers");
+            customers.Columns.Add("CustomerID", typeof(int)).AllowDBNull = false;
+            customers.Columns.Add("CustomerName", typeof(string));
+            customers.Columns.Add("Email", typeof(string));
+            customers.PrimaryKey = new[] { customers.Columns[0] };
+
+            var orders = new DataTable("Orders");
+            orders.Columns.Add("OrderID", typeof(int)).AllowDBNull = false;
+            orders.Columns.Add("OrderDate", typeof(DateTime));
+            orders.Columns.Add("CustomerID", typeof(int));
+            orders.Columns.Add("Total", typeof(decimal));
+            orders.PrimaryKey = new[] { orders.Columns[0] };
+
+            var orderDetails = new DataTable("OrderDetails");
+            orderDetails.Columns.Add("DetailID", typeof(int)).AllowDBNull = false;
+            orderDetails.Columns.Add("OrderID", typeof(int));
+            orderDetails.Columns.Add("ProductID", typeof(int));
+            orderDetails.Columns.Add("Quantity", typeof(int));
+            orderDetails.Columns.Add("Price", typeof(decimal));
+            orderDetails.PrimaryKey = new[] { orderDetails.Columns[0] };
+            ds.Tables.AddRange(new[] { customers, orders, orderDetails });
+
+            customers.Rows.Add(1, "ООО Ромашка", "romashka@mail.ru");
+            customers.Rows.Add(2, "ИП Иванов", "ivanov@gmail.com");
+            orders.Rows.Add(1, DateTime.Today.AddDays(-10), 1, 15000m);
+            orders.Rows.Add(2, DateTime.Today.AddDays(-5), 1, 8000m);
+            orders.Rows.Add(3, DateTime.Today.AddDays(-2), 2, 12000m);
+            orderDetails.Rows.Add(1, 1, 101, 2, 5000m);
+            orderDetails.Rows.Add(2, 1, 102, 1, 5000m);
+            orderDetails.Rows.Add(3, 2, 103, 3, 2000m);
+            orderDetails.Rows.Add(4, 3, 104, 1, 12000m);
+
+            var fkCustOrder = new ForeignKeyConstraint("FK_Cust_Order",
+                customers.Columns["CustomerID"], orders.Columns["CustomerID"])
+            { DeleteRule = Rule.Cascade, UpdateRule = Rule.Cascade };
+            orders.Constraints.Add(fkCustOrder);
+            ds.Relations.Add(new DataRelation("Customer_Orders",
+                customers.Columns["CustomerID"], orders.Columns["CustomerID"]));
+            var fkOrderDetail = new ForeignKeyConstraint("FK_Order_Detail",
+                orders.Columns["OrderID"], orderDetails.Columns["OrderID"])
+            { DeleteRule = Rule.Cascade, UpdateRule = Rule.Cascade };
+            orderDetails.Constraints.Add(fkOrderDetail);
+            ds.Relations.Add(new DataRelation("Order_Details",
+                orders.Columns["OrderID"], orderDetails.Columns["OrderID"]));
+            ds.EnforceConstraints = true;
+            return ds;
+        }
+        private static void PrintOrdersHierarchy(DataSet ds, string caption)
+        {
+            Console.WriteLine($"\n{caption}:");
+            var customers = ds.Tables["Customers"];
+            var relCustOrder = ds.Relations["Customer_Orders"];
+            var relOrderDetail = ds.Relations["Order_Details"];
+            foreach (DataRow cust in customers.Rows.Cast<DataRow>().Where(r => r.RowState != DataRowState.Deleted))
+            {
+                Console.WriteLine($" Заказчик: {cust["CustomerName"]} (ID={cust["CustomerID"]})");
+                var orders = cust.GetChildRows(relCustOrder);
+                foreach (DataRow order in orders)
+                {
+                    Console.WriteLine($" Заказ {order["OrderID"]}: {order["OrderDate"]:d}, {order["Total"]:C}");
+                    var details = order.GetChildRows(relOrderDetail);
+                    foreach (DataRow detail in details)
+                    {
+                        Console.WriteLine($" Деталь {detail["DetailID"]}: Продукт {detail["ProductID"]}, {detail["Quantity"]}x{detail["Price"]:C}");
+                    }
+                }
+            }
+        }
+        private static void RunTask11()
+        {
+            PrintTitle("Задание 11: Комбинирование DeleteRule+UpdateRule (Заказы)");
+
+            var ds = CreateOrdersDataSet();
+            PrintOrdersHierarchy(ds, "Исходные данные");
+            Console.WriteLine("\n=== Удаление заказчика ID=1 ===");
+            var customer1 = ds.Tables["Customers"].Rows.Find(1);
+            customer1.Delete();
+            PrintOrdersHierarchy(ds, "После удаления заказчика");
+            Console.WriteLine("\n=== Изменение CustomerID 2->201 ===");
+            ds.RejectChanges(); 
+            var customer2 = ds.Tables["Customers"].Rows.Find(2);
+            customer2["CustomerID"] = 201;
+            PrintOrdersHierarchy(ds, "После изменения CustomerID");
+
+            Console.WriteLine("\n=== Тестирование заказов ===");
+            ds.RejectChanges();
+            var newOrder = ds.Tables["Orders"].NewRow();
+            newOrder["OrderID"] = 4; newOrder["OrderDate"] = DateTime.Today;
+            newOrder["CustomerID"] = 1; newOrder["Total"] = 5000m;
+            ds.Tables["Orders"].Rows.Add(newOrder);
+
+            var order1 = ds.Tables["Orders"].Rows.Find(1);
+            order1.Delete();
+            PrintOrdersHierarchy(ds, "После добавления/удаления заказа");
+        }
+        #endregion
+        #region Task12 – RowState.Deleted анализ
+        private static void RunTask12()
+        {
+            PrintTitle("Задание 12: Анализ строк со статусом Deleted");
+
+            var ds = CreateCategoriesProductsDataSet();
+            var products = ds.Tables["Products"];
+            var relation = ds.Relations["Category_Products"];
+
+            products.Rows.Add(10, "Новый товар 1", 100m, 5, 1);
+            products.Rows.Add(11, "Новый товар 2", 200m, 3, 2);
+
+            var prod1 = products.Rows[0]; prod1["Price"] = 1300m;
+            var prod2 = products.Rows[1]; prod2["ProductName"] = "Обновленный Dell";
+
+            products.Rows[2].Delete();
+            products.Rows[3].Delete();
+            products.Rows[4].Delete();
+            Console.WriteLine("Товары помеченные на удаление (RowState.Deleted):");
+            foreach (DataRow prod in products.Rows.Cast<DataRow>().Where(r => r.RowState == DataRowState.Deleted))
+            {
+                Console.WriteLine($" {prod["ProductName", DataRowVersion.Original]} (ID={prod["ProductID", DataRowVersion.Original]})");
+                var parents = prod.GetParentRows(relation, DataRowVersion.Original);
+                if (parents.Length > 0)
+                    Console.WriteLine($" Категория: {parents[0]["CategoryName"]}");
+            }
+            Console.WriteLine("\nОтмена удаления первой удаленной строки:");
+            var deletedRows = products.Rows.Cast<DataRow>().Where(r => r.RowState == DataRowState.Deleted).ToArray();
+            if (deletedRows.Length > 0) deletedRows[0].RejectChanges();
+            Console.WriteLine("Сколько товаров останется в каждой категории:");
+            foreach (DataRow cat in ds.Tables["Categories"].Rows)
+            {
+                var remaining = cat.GetChildRows(relation).Length;
+                Console.WriteLine($" {cat["CategoryName"]}: {remaining} товаров");
+            }
+        }
+        #endregion
+        #region Task13 – RowState.Added анализ
+        private static void RunTask13()
+        {
+            PrintTitle("Задание 13: Анализ новых записей (RowState.Added)");
+
+            var ds = CreateStudentCoursesDataSet();
+            var registration = ds.Tables["Registration"];
+            var relStudentReg = ds.Relations["Student_Registrations"];
+            var relCourseReg = ds.Relations["Course_Registrations"];
+
+            var newReg1 = registration.NewRow();
+            newReg1["RegistrationID"] = 7; newReg1["StudentID"] = 1; newReg1["CourseID"] = 3;
+            newReg1["EnrollmentDate"] = DateTime.Today; newReg1["Grade"] = 4.2;
+            registration.Rows.Add(newReg1);
+            var newReg2 = registration.NewRow();
+            newReg2["RegistrationID"] = 8; newReg2["StudentID"] = 2; newReg2["CourseID"] = 2;
+            newReg2["EnrollmentDate"] = DateTime.Today; newReg2["Grade"] = DBNull.Value;
+            registration.Rows.Add(newReg2);
+            Console.WriteLine("Новые регистрации (RowState.Added):");
+            foreach (DataRow reg in registration.Rows.Cast<DataRow>().Where(r => r.RowState == DataRowState.Added))
+            {
+                var student = reg.GetParentRows(relStudentReg)[0];
+                var course = reg.GetParentRows(relCourseReg)[0];
+                Console.WriteLine($" {student["StudentName"]} -> {course["CourseName"]} (Grade={reg["Grade"]})");
+            }
+            Console.WriteLine("\nНовые регистрации по студентам:");
+            foreach (DataRow student in ds.Tables["Students"].Rows)
+            {
+                var newRegs = student.GetChildRows(relStudentReg).Where(r => r.RowState == DataRowState.Added);
+                Console.WriteLine($" {student["StudentName"]}: {newRegs.Count()} новых");
+            }
+        }
+        #endregion
+        #region Task14 – RowState.Modified анализ
+        private static void RunTask14()
+        {
+            PrintTitle("Задание 14: Анализ измененных записей (RowState.Modified)");
+
+            var ds = CreateStudentCoursesDataSet();
+            var registration = ds.Tables["Registration"];
+            var relStudentReg = ds.Relations["Student_Registrations"];
+            var relCourseReg = ds.Relations["Course_Registrations"];
+
+            foreach (DataRow reg in registration.Rows.Cast<DataRow>().Take(4))
+            {
+                if (reg.RowState != DataRowState.Deleted)
+                    reg["Grade"] = Convert.ToDouble(reg["Grade"]) + 0.5;
+            }
+            Console.WriteLine("Измененные регистрации:");
+            int improved = 0, worsened = 0;
+            foreach (DataRow reg in registration.Rows.Cast<DataRow>().Where(r => r.RowState == DataRowState.Modified))
+            {
+                double oldGrade = Convert.ToDouble(reg["Grade", DataRowVersion.Original]);
+                double newGrade = Convert.ToDouble(reg["Grade", DataRowVersion.Current]);
+
+                var student = reg.GetParentRows(relStudentReg)[0];
+                var course = reg.GetParentRows(relCourseReg)[0];
+
+                Console.WriteLine($" {student["StudentName"]} -> {course["CourseName"]}: {oldGrade:F1} → {newGrade:F1} (дельта: {newGrade - oldGrade:F1})");
+
+                if (newGrade > oldGrade) improved++;
+                else if (newGrade < oldGrade) worsened++;
+            }
+            Console.WriteLine($"\nСтатистика: улучшилось={improved}, ухудшилось={worsened}");
+        }
+        #endregion
+        #region Task15 – Каскадное удаление с отслеживанием
+        private static void RunTask15()
+        {
+            PrintTitle("Задание 15: Каскадное удаление с отслеживанием");
+
+            var ds = CreateOrdersDataSet();
+            PrintOrdersHierarchy(ds, "До удаления");
+
+            var customer = ds.Tables["Customers"].Rows.Find(1);
+            customer.Delete();
+            Console.WriteLine("\nУдаленные строки по таблицам:");
+            foreach (DataTable table in ds.Tables)
+            {
+                var deleted = table.Rows.Cast<DataRow>().Count(r => r.RowState == DataRowState.Deleted);
+                if (deleted > 0)
+                    Console.WriteLine($" {table.TableName}: {deleted} удаленных");
+            }
+            Console.WriteLine("\nОткат изменений:");
+            ds.RejectChanges();
+            PrintOrdersHierarchy(ds, "После RejectChanges");
+        }
+        #endregion
+        #region Task16 – Проверка ссылочной целостности
+        private static bool CheckReferentialIntegrity(DataSet ds)
+        {
+            Console.WriteLine("\nПроверка ссылочной целостности:");
+            bool isValid = true;
+            var products = ds.Tables["Products"];
+            var categories = ds.Tables["Categories"];
+            var relation = ds.Relations["Category_Products"];
+
+            var orphaned = products.Rows.Cast<DataRow>()
+                .Where(p => p.GetParentRows(relation).Length == 0).ToArray();
+
+            if (orphaned.Length > 0)
+            {
+                Console.WriteLine($" Найдено {orphaned.Length} orphaned товаров:");
+                foreach (var p in orphaned)
+                    Console.WriteLine($" {p["ProductName"]} (CategoryID={p["CategoryID"]})");
+                isValid = false;
+            }
+            var nullFK = products.Rows.Cast<DataRow>()
+                .Where(p => p.IsNull("CategoryID")).ToArray();
+
+            if (nullFK.Length > 0)
+            {
+                Console.WriteLine($" Найдено {nullFK.Length} товаров без категории");
+                isValid = false;
+            }
+            return isValid;
+        }
+        private static void RunTask16()
+        {
+            PrintTitle("Задание 16: Проверка ссылочной целостности");
+
+            var ds = CreateCategoriesProductsDataSet();
+
+            var badProduct = ds.Tables["Products"].NewRow();
+            badProduct["ProductID"] = 999; badProduct["ProductName"] = "Без категории";
+            badProduct["CategoryID"] = DBNull.Value;
+            ds.Tables["Products"].Rows.Add(badProduct);
+            var orphanProduct = ds.Tables["Products"].NewRow();
+            orphanProduct["ProductID"] = 998; orphanProduct["ProductName"] = "Orphan";
+            orphanProduct["CategoryID"] = 999; 
+            ds.Tables["Products"].Rows.Add(orphanProduct);
+            CheckReferentialIntegrity(ds);
+            Console.WriteLine("\nАвтоисправление (удаление orphaned):");
+            var orphaned = ds.Tables["Products"].Rows.Cast<DataRow>()
+                .Where(p => p.GetParentRows(ds.Relations["Category_Products"]).Length == 0);
+            foreach (var p in orphaned.ToArray()) p.Delete();
+        }
+        #endregion
+        #region Task17 – DataView фильтрация через DataRelation
+        private static void RunTask17()
+        {
+            PrintTitle("Задание 17: DataView фильтрация через DataRelation");
+
+            var ds = CreateOrdersDataSet();
+            var ordersView = new DataView(ds.Tables["Orders"])
+            {
+                Sort = "OrderDate DESC",
+                RowFilter = "CustomerID = 1"
+            };
+            Console.WriteLine("Заказы заказчика 1 (DataView):");
+            foreach (DataRowView row in ordersView)
+            {
+                Console.WriteLine($" Заказ {row["OrderID"]}: {row["OrderDate"]:d}, {row["Total"]:C}");
+            }
+            var expensiveOrders = new DataView(ds.Tables["Orders"])
+            {
+                RowFilter = "Total > 10000 AND CustomerID = 1",
+                Sort = "Total DESC"
+            };
+
+            Console.WriteLine("\nДорогие заказы заказчика 1:");
+            foreach (DataRowView row in expensiveOrders)
+                Console.WriteLine($" {row["OrderID"]}: {row["Total"]:C}");
+        }
+        #endregion
+        #region Task18 – Экспорт иерархических данных
+        private static void ExportHierarchyRecursive(DataRow parent, DataRelation relation, StringBuilder sb, int level)
+        {
+            sb.AppendLine(new string(' ', level * 2) + parent["EmployeeName"]);
+            var children = parent.GetChildRows(relation);
+            foreach (DataRow child in children)
+                ExportHierarchyRecursive(child, relation, sb, level + 1);
+        }
+        private static void RunTask18()
+        {
+            PrintTitle("Задание 18: Экспорт иерархических данных");
+
+            var ds = CreateEmployeesHierarchyDataSet();
+
+            ds.WriteXml("hierarchy.xml");
+            Console.WriteLine("✓ Экспортировано в hierarchy.xml");
+
+            var sb = new StringBuilder();
+            foreach (DataRow root in ds.Tables["Employees"].Rows.Cast<DataRow>()
+                .Where(r => r.IsNull("ManagerID")))
+            {
+                ExportHierarchyRecursive(root, ds.Relations["Employee_Manager"], sb, 0);
+            }
+            File.WriteAllText("hierarchy.txt", sb.ToString());
+            Console.WriteLine("✓ Экспортировано в hierarchy.txt");
+
+            var importedDs = new DataSet();
+            importedDs.ReadXml("hierarchy.xml");
+            Console.WriteLine($"✓ Импортировано {importedDs.Tables.Count} таблиц");
+        }
+        #endregion
+        #region Task19 – Комплексное приложение Университет
+        private static DataSet CreateUniversityDataSet()
+        {
+            var ds = new DataSet("UniversityDS");
+
+            var faculties = new DataTable("Faculties") { Columns = { { "FacultyID", typeof(int) }, { "FacultyName", typeof(string) } } };
+            faculties.PrimaryKey = new[] { faculties.Columns[0] };
+            var specialties = new DataTable("Specialties") { Columns = { { "SpecialtyID", typeof(int) }, { "SpecialtyName", typeof(string) }, { "FacultyID", typeof(int) } } };
+            specialties.PrimaryKey = new[] { specialties.Columns[0] };
+            var students = new DataTable("Students") { Columns = { { "StudentID", typeof(int) }, { "StudentName", typeof(string) }, { "SpecialtyID", typeof(int) } } };
+            students.PrimaryKey = new[] { students.Columns[0] };
+            var subjects = new DataTable("Subjects") { Columns = { { "SubjectID", typeof(int) }, { "SubjectName", typeof(string) } } };
+            subjects.PrimaryKey = new[] { subjects.Columns[0] };
+            var grades = new DataTable("Grades") { Columns = { { "GradeID", typeof(int) }, { "StudentID", typeof(int) }, { "SubjectID", typeof(int) }, { "Grade", typeof(double) }, { "Date", typeof(DateTime) } } };
+            grades.PrimaryKey = new[] { grades.Columns[0] };
+            ds.Tables.AddRange(new[] { faculties, specialties, students, subjects, grades });
+
+            faculties.Rows.Add(1, "IT"); faculties.Rows.Add(2, "Экономика");
+            specialties.Rows.Add(1, "Программирование", 1); specialties.Rows.Add(2, "Сети", 1);
+            specialties.Rows.Add(3, "Бухгалтерия", 2);
+            students.Rows.Add(1, "Петр", 1); students.Rows.Add(2, "Мария", 1);
+            subjects.Rows.Add(1, "C#"); subjects.Rows.Add(2, "SQL");
+            grades.Rows.Add(1, 1, 1, 4.5, DateTime.Today);
+
+            var fkFacSpec = new ForeignKeyConstraint(faculties.Columns[0], specialties.Columns[2])
+            { DeleteRule = Rule.Cascade, UpdateRule = Rule.Cascade };
+            specialties.Constraints.Add(fkFacSpec);
+            ds.Relations.Add(new DataRelation("Faculty_Specialties", faculties.Columns[0], specialties.Columns[2]));
+            var fkSpecStud = new ForeignKeyConstraint(specialties.Columns[0], students.Columns[2])
+            { DeleteRule = Rule.SetNull, UpdateRule = Rule.Cascade };
+            students.Constraints.Add(fkSpecStud);
+            ds.Relations.Add(new DataRelation("Specialty_Students", specialties.Columns[0], students.Columns[2]));
+            ds.Relations.Add(new DataRelation("Student_Grades", students.Columns[0], grades.Columns[1]));
+            ds.Relations.Add(new DataRelation("Subject_Grades", subjects.Columns[0], grades.Columns[2]));
+            ds.EnforceConstraints = true;
+            return ds;
+        }
+        private static void RunTask19()
+        {
+            PrintTitle("Задание 19: Комплексное приложение Университет");
+
+            var ds = CreateUniversityDataSet();
+
+            var faculty = ds.Tables["Faculties"].Rows[0];
+            faculty.Delete();
+            Console.WriteLine("Удален факультет IT (каскадно удалены специальности)");
+
+            foreach (DataRow student in ds.Tables["Students"].Rows)
+            {
+                var grades = student.GetChildRows(ds.Relations["Student_Grades"])
+                    .Where(g => !g.IsNull("Grade")).Cast<DataRow>();
+                if (grades.Any())
+                {
+                    double avg = grades.Average(g => (double)g["Grade"]);
+                    Console.WriteLine($"Студент {student["StudentName"]}: средний балл {avg:F2}");
+                }
+            }
+        }
+        #endregion
+        #region Task20 – Производительность
+        private static DataSet CreateLargePerformanceDataSet()
+        {
+            var ds = new DataSet("PerfDS");
+            var companies = new DataTable("Companies") { Columns = { { "CompanyID", typeof(int) }, { "Name", typeof(string) } } };
+            var departments = new DataTable("Departments") { Columns = { { "DeptID", typeof(int) }, { "CompanyID", typeof(int) }, { "Name", typeof(string) } } };
+            var employees = new DataTable("Employees") { Columns = { { "EmpID", typeof(int) }, { "DeptID", typeof(int) }, { "Name", typeof(string) } } };
+            companies.PrimaryKey = new[] { companies.Columns[0] };
+            departments.PrimaryKey = new[] { departments.Columns[0] };
+            employees.PrimaryKey = new[] { employees.Columns[0] };
+            ds.Tables.AddRange(new[] { companies, departments, employees });
+
+            var rnd = new Random();
+            for (int i = 1; i <= 10000; i++) 
+                companies.Rows.Add(i, $"Company{i}");
+
+            for (int i = 1; i <= 100000; i++) 
+                departments.Rows.Add(i, rnd.Next(1, 10001), $"Dept{i}");
+
+            for (int i = 1; i <= 1000000; i++) 
+                employees.Rows.Add(i, rnd.Next(1, 100001), $"Emp{i}");
+
+            ds.Relations.Add(new DataRelation("Company_Depts", companies.Columns[0], departments.Columns[1]));
+            ds.Relations.Add(new DataRelation("Dept_Employees", departments.Columns[0], employees.Columns[1]));
+
+            return ds;
+        }
+        private static void RunTask20()
+        {
+            PrintTitle("Задание 20: Производительность DataRelation (1M записей)");
+
+            var sw = new Stopwatch();
+            var ds = CreateLargePerformanceDataSet();
+            Console.WriteLine($"DataSet создан: {ds.Tables["Employees"].Rows.Count:N0} сотрудников");
+
+            sw.Restart();
+            int totalEmps = 0;
+            foreach (DataRow company in ds.Tables["Companies"].Rows)
+            {
+                var depts = company.GetChildRows(ds.Relations["Company_Depts"]);
+                foreach (DataRow dept in depts)
+                {
+                    totalEmps += dept.GetChildRows(ds.Relations["Dept_Employees"]).Length;
+                }
+            }
+            sw.Stop();
+            Console.WriteLine($"1. GetChildRows(): {sw.ElapsedMilliseconds}ms, total={totalEmps:N0}");
+
+            sw.Restart();
+            var empView = new DataView(ds.Tables["Employees"]);
+            int viewCount = empView.Count;
+            sw.Stop();
+            Console.WriteLine($"2. DataView: {sw.ElapsedMilliseconds}ms, count={viewCount:N0}");
+
+            sw.Restart();
+            var linqCount = ds.Tables["Employees"].AsEnumerable().Count();
+            sw.Stop();
+            Console.WriteLine($"3. LINQ: {sw.ElapsedMilliseconds}ms, count={linqCount:N0}");
+            Console.WriteLine("\nРекомендации:");
+            Console.WriteLine("- Для больших данных используйте DataView + фильтры");
+            Console.WriteLine("- Кэшируйте часто используемые GetChildRows()");
+            Console.WriteLine("- Рассмотрите LINQ to DataSet для сложных запросов");
+        }
+        #endregion
+    }
+}
